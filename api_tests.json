@@ -1,0 +1,451 @@
+{
+  "_info": "DJQuiz API test collection. Set BASE_URL and paste tokens after auth.",
+  "variables": {
+    "BASE_URL": "http://localhost:8000/api/v1/auth",
+    "API_URL": "http://localhost:8000/api/v1",
+    "access_token": "<set after login>",
+    "refresh_token": "<set after login>",
+    "guest_token": "<set after /guest>",
+    "otp_phone": "+919999999999",
+    "email_verify_token": "<from /verify-email/request response in DEBUG>",
+    "password_reset_token": "<from /password/forgot response in DEBUG>",
+    "host_token": "<set after host login>",
+    "player_token": "<set after player login>",
+    "game_id": "<set after create game>",
+    "join_code": "<set after create game>",
+    "round_id": "<set after create round>",
+    "question_id": "<set after create question>",
+    "prize_id": "<set after create prize>",
+    "engine_signature": "<hmac-sha256(RUST_ENGINE_SECRET, body) hex digest>"
+  },
+  "requests": [
+    {
+      "name": "1. Register with email",
+      "method": "POST",
+      "url": "{{BASE_URL}}/register",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "email": "testuser@example.com",
+        "password": "TestPass123!",
+        "username": "testuser",
+        "display_name": "Test User"
+      },
+      "expect": { "status": 200, "fields": ["access_token", "refresh_token"] }
+    },
+    {
+      "name": "2. Login with email",
+      "method": "POST",
+      "url": "{{BASE_URL}}/login",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "email": "testuser@example.com",
+        "password": "TestPass123!"
+      },
+      "expect": { "status": 200, "fields": ["access_token", "refresh_token"] }
+    },
+    {
+      "name": "3. Login — wrong password",
+      "method": "POST",
+      "url": "{{BASE_URL}}/login",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "email": "testuser@example.com",
+        "password": "WrongPassword!"
+      },
+      "expect": { "status": 401 }
+    },
+    {
+      "name": "4. Create guest account",
+      "method": "POST",
+      "url": "{{BASE_URL}}/guest",
+      "headers": { "Content-Type": "application/json" },
+      "body": {},
+      "expect": { "status": 200, "fields": ["access_token", "refresh_token"] }
+    },
+    {
+      "name": "5. Send OTP",
+      "method": "POST",
+      "url": "{{BASE_URL}}/otp/send",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "phone": "{{otp_phone}}",
+        "purpose": "otp_login"
+      },
+      "note": "In DEBUG mode, 'otp' field is returned in response for testing",
+      "expect": { "status": 200, "fields": ["detail"] }
+    },
+    {
+      "name": "6. Verify OTP",
+      "method": "POST",
+      "url": "{{BASE_URL}}/otp/verify",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "phone": "{{otp_phone}}",
+        "otp": "<otp from step 5>",
+        "display_name": "Phone User"
+      },
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "7. OTP — wrong code",
+      "method": "POST",
+      "url": "{{BASE_URL}}/otp/verify",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "phone": "{{otp_phone}}",
+        "otp": "000000"
+      },
+      "expect": { "status": 400 }
+    },
+    {
+      "name": "8. OAuth login (Google)",
+      "method": "POST",
+      "url": "{{BASE_URL}}/oauth",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "provider": "google",
+        "access_token": "<google_access_token>"
+      },
+      "note": "Get access_token from Google Sign-In on client side",
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "9. OAuth login (Facebook)",
+      "method": "POST",
+      "url": "{{BASE_URL}}/oauth",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "provider": "facebook",
+        "access_token": "<facebook_user_access_token>"
+      },
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "10. Refresh token",
+      "method": "POST",
+      "url": "{{BASE_URL}}/token/refresh",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "refresh_token": "{{refresh_token}}"
+      },
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "11. Refresh with access token (should fail)",
+      "method": "POST",
+      "url": "{{BASE_URL}}/token/refresh",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "refresh_token": "{{access_token}}"
+      },
+      "expect": { "status": 401 }
+    },
+    {
+      "name": "12. Forgot password",
+      "method": "POST",
+      "url": "{{BASE_URL}}/password/forgot",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "email": "testuser@example.com"
+      },
+      "note": "In DEBUG, token is returned in 'detail' message",
+      "expect": { "status": 200, "fields": ["detail"] }
+    },
+    {
+      "name": "13. Reset password",
+      "method": "POST",
+      "url": "{{BASE_URL}}/password/reset",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "token": "{{password_reset_token}}",
+        "new_password": "NewPass456!"
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "name": "14. Get profile (me)",
+      "method": "GET",
+      "url": "{{BASE_URL}}/me",
+      "headers": {
+        "Authorization": "Bearer {{access_token}}"
+      },
+      "expect": {
+        "status": 200,
+        "fields": ["id", "username", "email", "role", "is_guest"]
+      }
+    },
+    {
+      "name": "15. Update profile",
+      "method": "PATCH",
+      "url": "{{BASE_URL}}/me",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer {{access_token}}"
+      },
+      "body": {
+        "display_name": "Updated Name",
+        "username": "newtestuser"
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "name": "16. Get profile — no token (should fail)",
+      "method": "GET",
+      "url": "{{BASE_URL}}/me",
+      "headers": {},
+      "expect": { "status": 401 }
+    },
+    {
+      "name": "17. Request email verification",
+      "method": "POST",
+      "url": "{{BASE_URL}}/verify-email/request",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer {{access_token}}"
+      },
+      "body": {
+        "email": "testuser@example.com"
+      },
+      "note": "In DEBUG, token is appended to 'detail'",
+      "expect": { "status": 200 }
+    },
+    {
+      "name": "18. Confirm email",
+      "method": "POST",
+      "url": "{{BASE_URL}}/verify-email/confirm",
+      "headers": { "Content-Type": "application/json" },
+      "body": {
+        "token": "{{email_verify_token}}"
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "name": "19. Merge guest → real account (email)",
+      "method": "POST",
+      "url": "{{BASE_URL}}/merge",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer {{guest_token}}"
+      },
+      "body": {
+        "email": "guestreal@example.com",
+        "password": "RealPass123!"
+      },
+      "note": "Use guest_token (from step 4) to upgrade the guest account",
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "20. Merge guest → real account (phone after OTP verified)",
+      "method": "POST",
+      "url": "{{BASE_URL}}/merge",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer {{guest_token}}"
+      },
+      "body": {
+        "phone": "{{otp_phone}}"
+      },
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "21. Host login (games setup)",
+      "method": "POST",
+      "url": "{{BASE_URL}}/login",
+      "headers": { "Content-Type": "application/json" },
+      "body": { "email": "alice@djquiz.dev", "password": "Host1234!" },
+      "note": "Run `python manage.py seed_accounts` first. Save access_token as host_token.",
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "22. Player login (games setup)",
+      "method": "POST",
+      "url": "{{BASE_URL}}/login",
+      "headers": { "Content-Type": "application/json" },
+      "body": { "email": "carol@djquiz.dev", "password": "Play1234!" },
+      "note": "Save access_token as player_token.",
+      "expect": { "status": 200, "fields": ["access_token"] }
+    },
+    {
+      "name": "23. Create game (host)",
+      "method": "POST",
+      "url": "{{API_URL}}/games/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "title": "Friday Night Trivia", "description": "Weekly quiz", "max_players": 100 },
+      "note": "Save id as game_id, join_code as join_code.",
+      "expect": { "status": 200, "fields": ["id", "join_code", "status"] }
+    },
+    {
+      "name": "24. Get game detail (host)",
+      "method": "GET",
+      "url": "{{API_URL}}/games/{{game_id}}/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "expect": { "status": 200, "fields": ["id", "rounds"] }
+    },
+    {
+      "name": "25. Update draft game",
+      "method": "PATCH",
+      "url": "{{API_URL}}/games/{{game_id}}/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "title": "Friday Night Trivia (Updated)" },
+      "expect": { "status": 200, "fields": ["title"] }
+    },
+    {
+      "name": "26. Create round",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/rounds/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "order": 0, "profile_type": "standard", "name": "Round 1", "question_count": 1, "time_per_question_ms": 15000 },
+      "note": "Save id as round_id.",
+      "expect": { "status": 200, "fields": ["id"] }
+    },
+    {
+      "name": "27. Create round — invalid time_per_question_ms",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/rounds/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "order": 1, "profile_type": "standard", "name": "Bad Round", "question_count": 1, "time_per_question_ms": 1000 },
+      "expect": { "status": 422 }
+    },
+    {
+      "name": "28. Create question",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/rounds/{{round_id}}/questions/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "order": 0, "body": "Capital of France?", "options": ["Paris", "London"], "correct_index": 0 },
+      "note": "Save id as question_id.",
+      "expect": { "status": 200, "fields": ["id"] }
+    },
+    {
+      "name": "29. Reorder rounds",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/rounds/reorder/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "ordered_ids": ["{{round_id}}"] },
+      "expect": { "status": 200 }
+    },
+    {
+      "name": "30. Create prize (rank 1)",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/prizes/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "rank": 1, "label": "1st Place", "value_display": "₹5000 voucher", "claim_type": "manual" },
+      "note": "Save id as prize_id.",
+      "expect": { "status": 200, "fields": ["id"] }
+    },
+    {
+      "name": "31. Create prize — non-contiguous rank rejected",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/prizes/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "rank": 5, "label": "Nope", "value_display": "x", "claim_type": "manual" },
+      "expect": { "status": 400 }
+    },
+    {
+      "name": "32. Publish game (draft -> scheduled)",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/publish/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "expect": { "status": 200, "fields": ["status"] }
+    },
+    {
+      "name": "33. Start game (writes Redis definition + GAME_READY)",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/start/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "note": "Rust engine subscribes to game:{id}:control and reads game:{id}:definition from Redis.",
+      "expect": { "status": 200, "fields": ["status"] }
+    },
+    {
+      "name": "34. Player joins by join_code",
+      "method": "POST",
+      "url": "{{API_URL}}/games/join/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{player_token}}" },
+      "body": { "join_code": "{{join_code}}" },
+      "expect": { "status": 200, "fields": ["id", "joined_at"] }
+    },
+    {
+      "name": "35. Join again — already joined (409)",
+      "method": "POST",
+      "url": "{{API_URL}}/games/join/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{player_token}}" },
+      "body": { "join_code": "{{join_code}}" },
+      "expect": { "status": 409 }
+    },
+    {
+      "name": "36. List players (host)",
+      "method": "GET",
+      "url": "{{API_URL}}/games/{{game_id}}/players/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "expect": { "status": 200 }
+    },
+    {
+      "name": "37. Get session stats",
+      "method": "GET",
+      "url": "{{API_URL}}/games/{{game_id}}/session/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "expect": { "status": 200, "fields": ["player_count", "status"] }
+    },
+    {
+      "name": "38. Leaderboard before end — conflict",
+      "method": "GET",
+      "url": "{{API_URL}}/games/{{game_id}}/leaderboard/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "expect": { "status": 409 }
+    },
+    {
+      "name": "39. Force-end game (host)",
+      "method": "POST",
+      "url": "{{API_URL}}/games/{{game_id}}/end/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "expect": { "status": 200, "fields": ["status"] }
+    },
+    {
+      "name": "40. Leaderboard after end",
+      "method": "GET",
+      "url": "{{API_URL}}/games/{{game_id}}/leaderboard/",
+      "headers": { "Authorization": "Bearer {{host_token}}" },
+      "expect": { "status": 200, "fields": ["final_leaderboard"] }
+    },
+    {
+      "name": "41. Internal callback — session-ended (HMAC signed)",
+      "method": "POST",
+      "url": "{{API_URL}}/internal/games/{{game_id}}/session-ended/",
+      "headers": { "Content-Type": "application/json", "X-Engine-Signature": "{{engine_signature}}" },
+      "body": { "player_count": 1, "peak_player_count": 1, "final_leaderboard": [{ "user": "player1", "score": 10 }] },
+      "note": "Compute engine_signature as hex(HMAC-SHA256(RUST_ENGINE_SECRET, raw_body)) over this exact JSON body.",
+      "expect": { "status": 200 }
+    },
+    {
+      "name": "42. Internal callback — missing signature (401)",
+      "method": "POST",
+      "url": "{{API_URL}}/internal/games/{{game_id}}/session-ended/",
+      "headers": { "Content-Type": "application/json" },
+      "body": { "player_count": 1, "peak_player_count": 1, "final_leaderboard": [] },
+      "expect": { "status": 401 }
+    },
+    {
+      "name": "43. Media upload — non-host forbidden",
+      "method": "POST",
+      "url": "{{API_URL}}/media/upload/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{player_token}}" },
+      "body": { "filename": "clue.png", "content_type": "image/png", "media_type": "image", "file_size": 1024 },
+      "expect": { "status": 403 }
+    },
+    {
+      "name": "44. Media upload — oversized file rejected",
+      "method": "POST",
+      "url": "{{API_URL}}/media/upload/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "filename": "clue.png", "content_type": "image/png", "media_type": "image", "file_size": 999999999 },
+      "expect": { "status": 422 }
+    },
+    {
+      "name": "45. Media upload — unconfigured S3 (503 unless AWS_STORAGE_BUCKET_NAME is set)",
+      "method": "POST",
+      "url": "{{API_URL}}/media/upload/",
+      "headers": { "Content-Type": "application/json", "Authorization": "Bearer {{host_token}}" },
+      "body": { "filename": "clue.png", "content_type": "image/png", "media_type": "image", "file_size": 1024 },
+      "expect": { "status": 503 }
+    }
+  ]
+}
